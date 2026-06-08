@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lý Tuân's 3D Heart</title>
+    <style>
+        /* Thiết lập nền đen chuẩn phim Chiếc Bật Lửa Và Váy Công Chúa */
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Khung chứa hiệu ứng 3D */
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <!-- Nhúng thư viện đồ họa 3D xịn sò -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        const container = document.getElementById('canvas-container');
+        
+        // Tạo Scene, Camera, Renderer
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 30;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container.appendChild(renderer.domElement);
+
+        // Tạo kết cấu hạt phát sáng (Sử dụng Canvas thuần để không bị lỗi bảo mật link hình ảnh)
+        const pCanvas = document.createElement('canvas');
+        pCanvas.width = 16;
+        pCanvas.height = 16;
+        const pCtx = pCanvas.getContext('2d');
+        const gradient = pCtx.createRadialGradient(8, 8, 0, 8, 8, 8);
+        gradient.addColorStop(0, 'rgba(255,255,255,1)');
+        gradient.addColorStop(0.2, 'rgba(255,77,109,1)');
+        gradient.addColorStop(0.5, 'rgba(255,77,109,0.3)');
+        gradient.addColorStop(1, 'rgba(0,0,0,0)');
+        pCtx.fillStyle = gradient;
+        pCtx.fillRect(0, 0, 16, 16);
+
+        const particleTexture = new THREE.CanvasTexture(pCanvas);
+
+        const particleMaterial = new THREE.PointsMaterial({
+            size: 0.6,
+            map: particleTexture,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            transparent: true,
+            opacity: 0.85
+        });
+
+        // Công thức toán học tạo hình trái tim 3D (Hệ tọa độ chuẩn)
+        function getHeartPoint(t, u) {
+            const x = 16 * Math.pow(Math.sin(t), 3) * Math.sin(u);
+            const y = (13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t)) * Math.sin(u);
+            const z = 10 * Math.cos(u); // Tạo độ dày và chiều sâu 3D cho khối
+            return new THREE.Vector3(x * 0.8, y * 0.8, z * 0.8);
+        }
+
+        // Khởi tạo hệ thống hạt khối khổng lồ
+        const particleGeometry = new THREE.BufferGeometry();
+        const particleCount = 6000; 
+        const positions = new Float32Array(particleCount * 3);
+        const originalPositions = [];
+
+        for (let i = 0; i < particleCount; i++) {
+            const t = Math.random() * Math.PI * 2;
+            const u = Math.random() * Math.PI;
+            const point = getHeartPoint(t, u);
+            
+            // Thêm chút ngẫu nhiên cho hạt tự nhiên hơn
+            const noise = 0.5;
+            positions[i * 3] = point.x + (Math.random() - 0.5) * noise;
+            positions[i * 3 + 1] = point.y + (Math.random() - 0.5) * noise;
+            positions[i * 3 + 2] = point.z + (Math.random() - 0.5) * noise;
+
+            originalPositions.push(new THREE.Vector3(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]));
+        }
+
+        particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const heartParticles = new THREE.Points(particleGeometry, particleMaterial);
+        scene.add(heartParticles);
+
+        // Vòng lặp hiệu ứng chuyển động và nhịp đập
+        let clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const time = clock.getElapsedTime();
+            const posAttr = particleGeometry.attributes.position;
+
+            // Hiệu ứng co bóp đập nảy (Heartbeat) theo thời gian
+            const scaleFactor = 1 + Math.sin(time * 5.5) * 0.05 * Math.max(0, Math.sin(time * 2.75));
+
+            for (let i = 0; i < particleCount; i++) {
+                const orig = originalPositions[i];
+                
+                // Cập nhật vị trí hạt co bóp theo nhịp
+                posAttr.setX(i, orig.x * scaleFactor);
+                posAttr.setY(i, orig.y * scaleFactor);
+                posAttr.setZ(i, orig.z * scaleFactor);
+            }
+            posAttr.needsUpdate = true;
+
+            // Xoay nhẹ khối 3D góc nghiêng chuẩn phim
+            heartParticles.rotation.y = time * 0.3;
+            heartParticles.rotation.x = 0.1 * Math.sin(time * 0.5);
+
+            renderer.render(scene, camera);
+        }
+
+        // Tự động căn chỉnh khi đổi kích thước màn hình
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
