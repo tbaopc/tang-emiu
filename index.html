@@ -3,144 +3,269 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lý Tuân's 3D Heart</title>
+    <title>Trái Tim Lý Huân</title>
     <style>
-        /* Thiết lập nền đen chuẩn phim Chiếc Bật Lửa Và Váy Công Chúa */
-        body, html {
-            margin: 0;
-            padding: 0;
-            width: 100%;
+        html, body {
             height: 100%;
-            overflow: hidden;
-            background-color: #000;
+            padding: 0;
+            margin: 0;
+            background: #000;
             display: flex;
             justify-content: center;
             align-items: center;
+            overflow: hidden;
         }
-
-        /* Khung chứa hiệu ứng 3D */
-        #canvas-container {
+        canvas {
             position: absolute;
-            top: 0;
-            left: 0;
             width: 100%;
             height: 100%;
-            z-index: 1;
+        }
+        .text {
+            position: absolute;
+            color: #ea80b0;
+            font-family: 'Arial', sans-serif;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 0 0 10px #ea80b0;
+            user-select: none;
+            pointer-events: none;
+            animation: pulse 1.5s infinite ease-in-out;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.1); opacity: 1; }
         }
     </style>
 </head>
 <body>
 
-    <div id="canvas-container"></div>
+    <canvas id="pinkboard"></canvas>
+    <div class="text">L & N</div> 
 
-    <!-- Nhúng thư viện đồ họa 3D xịn sò -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script>
-        const container = document.getElementById('canvas-container');
-        
-        // Tạo Scene, Camera, Renderer
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.z = 30;
+        /*
+         * Cấu hình hiệu ứng
+         */
+        var settings = {
+            particles: {
+                length:   2000, // Số lượng hạt (càng nhiều càng dày)
+                duration:   2, // Thời gian tồn tại của hạt (giây)
+                velocity: 100, // Tốc độ hạt
+                effect: -1.3, // Hệ ứng co giãn
+                size:       13, // Kích thước hạt
+            },
+        };
 
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(window.devicePixelRatio);
-        container.appendChild(renderer.domElement);
+        /*
+         * Polyfill cho requestAnimationFrame
+         */
+        (function(){var b=0;var c=["ms","moz","webkit","o"];for(var a=0;a<c.length&&!window.requestAnimationFrame;++a){window.requestAnimationFrame=window[c[a]+"RequestAnimationFrame"];window.cancelAnimationFrame=window[c[a]+"CancelAnimationFrame"]||window[c[a]+"CancelRequestAnimationFrame"]}if(!window.requestAnimationFrame){window.requestAnimationFrame=function(h,e){var d=new Date().getTime();var f=Math.max(0,16-(d-b));var g=window.setTimeout(function(){h(d+f)},f);b=d+f;return g}}if(!window.cancelAnimationFrame){window.cancelAnimationFrame=function(d){clearTimeout(d)}})();
 
-        // Tạo kết cấu hạt phát sáng (Sử dụng Canvas thuần để không bị lỗi bảo mật link hình ảnh)
-        const pCanvas = document.createElement('canvas');
-        pCanvas.width = 16;
-        pCanvas.height = 16;
-        const pCtx = pCanvas.getContext('2d');
-        const gradient = pCtx.createRadialGradient(8, 8, 0, 8, 8, 8);
-        gradient.addColorStop(0, 'rgba(255,255,255,1)');
-        gradient.addColorStop(0.2, 'rgba(255,77,109,1)');
-        gradient.addColorStop(0.5, 'rgba(255,77,109,0.3)');
-        gradient.addColorStop(1, 'rgba(0,0,0,0)');
-        pCtx.fillStyle = gradient;
-        pCtx.fillRect(0, 0, 16, 16);
-
-        const particleTexture = new THREE.CanvasTexture(pCanvas);
-
-        const particleMaterial = new THREE.PointsMaterial({
-            size: 0.6,
-            map: particleTexture,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-            transparent: true,
-            opacity: 0.85
-        });
-
-        // Công thức toán học tạo hình trái tim 3D (Hệ tọa độ chuẩn)
-        function getHeartPoint(t, u) {
-            const x = 16 * Math.pow(Math.sin(t), 3) * Math.sin(u);
-            const y = (13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t)) * Math.sin(u);
-            const z = 10 * Math.cos(u); // Tạo độ dày và chiều sâu 3D cho khối
-            return new THREE.Vector3(x * 0.8, y * 0.8, z * 0.8);
-        }
-
-        // Khởi tạo hệ thống hạt khối khổng lồ
-        const particleGeometry = new THREE.BufferGeometry();
-        const particleCount = 6000; 
-        const positions = new Float32Array(particleCount * 3);
-        const originalPositions = [];
-
-        for (let i = 0; i < particleCount; i++) {
-            const t = Math.random() * Math.PI * 2;
-            const u = Math.random() * Math.PI;
-            const point = getHeartPoint(t, u);
-            
-            // Thêm chút ngẫu nhiên cho hạt tự nhiên hơn
-            const noise = 0.5;
-            positions[i * 3] = point.x + (Math.random() - 0.5) * noise;
-            positions[i * 3 + 1] = point.y + (Math.random() - 0.5) * noise;
-            positions[i * 3 + 2] = point.z + (Math.random() - 0.5) * noise;
-
-            originalPositions.push(new THREE.Vector3(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]));
-        }
-
-        particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-        const heartParticles = new THREE.Points(particleGeometry, particleMaterial);
-        scene.add(heartParticles);
-
-        // Vòng lặp hiệu ứng chuyển động và nhịp đập
-        let clock = new THREE.Clock();
-
-        function animate() {
-            requestAnimationFrame(animate);
-
-            const time = clock.getElapsedTime();
-            const posAttr = particleGeometry.attributes.position;
-
-            // Hiệu ứng co bóp đập nảy (Heartbeat) theo thời gian
-            const scaleFactor = 1 + Math.sin(time * 5.5) * 0.05 * Math.max(0, Math.sin(time * 2.75));
-
-            for (let i = 0; i < particleCount; i++) {
-                const orig = originalPositions[i];
-                
-                // Cập nhật vị trí hạt co bóp theo nhịp
-                posAttr.setX(i, orig.x * scaleFactor);
-                posAttr.setY(i, orig.y * scaleFactor);
-                posAttr.setZ(i, orig.z * scaleFactor);
+        /*
+         * Lớp Điểm (Point)
+         */
+        var Point = (function() {
+            function Point(x, y) {
+                this.x = (typeof x !== 'undefined') ? x : 0;
+                this.y = (typeof y !== 'undefined') ? y : 0;
             }
-            posAttr.needsUpdate = true;
+            Point.prototype.clone = function() {
+                return new Point(this.x, this.y);
+            }
+            Point.prototype.length = function(length) {
+                if (typeof length === 'undefined')
+                    return Math.sqrt(this.x * this.x + this.y * this.y);
+                this.normalize();
+                this.x *= length;
+                this.y *= length;
+                return this;
+            };
+            Point.prototype.normalize = function() {
+                var length = this.length();
+                this.x /= length;
+                this.y /= length;
+                return this;
+            };
+            return Point;
+        })();
 
-            // Xoay nhẹ khối 3D góc nghiêng chuẩn phim
-            heartParticles.rotation.y = time * 0.3;
-            heartParticles.rotation.x = 0.1 * Math.sin(time * 0.5);
+        /*
+         * Lớp Hạt (Particle)
+         */
+        var Particle = (function() {
+            function Particle() {
+                this.position = new Point();
+                this.velocity = new Point();
+                this.acceleration = new Point();
+                this.age = 0;
+            }
+            Particle.prototype.initialize = function(x, y, dx, dy) {
+                this.position.x = x;
+                this.position.y = y;
+                this.velocity.x = dx;
+                this.velocity.y = dy;
+                this.acceleration.x = dx * settings.particles.effect;
+                this.acceleration.y = dy * settings.particles.effect;
+                this.age = 0;
+            };
+            Particle.prototype.update = function(deltaTime) {
+                this.position.x += this.velocity.x * deltaTime;
+                this.position.y += this.velocity.y * deltaTime;
+                this.velocity.x += this.acceleration.x * deltaTime;
+                this.velocity.y += this.acceleration.y * deltaTime;
+                this.age += deltaTime;
+            };
+            Particle.prototype.draw = function(context, image) {
+                function ease(t) {
+                    return (--t) * t * t + 1;
+                }
+                var size = settings.particles.size * ease(this.age / settings.particles.duration);
+                context.globalAlpha = 1 - this.age / settings.particles.duration;
+                context.drawImage(image, this.position.x - size / 2, this.position.y - size / 2, size, size);
+            };
+            return Particle;
+        })();
 
-            renderer.render(scene, camera);
-        }
+        /*
+         * Hệ thống quản lý hạt (ParticlePool)
+         */
+        var ParticlePool = (function() {
+            var particles,
+                firstActive = 0,
+                firstFree   = 0,
+                duration    = settings.particles.duration;
 
-        // Tự động căn chỉnh khi đổi kích thước màn hình
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
+            function ParticlePool(length) {
+                particles = new Array(length);
+                for (var i = 0; i < particles.length; i++)
+                    particles[i] = new Particle();
+            }
+            ParticlePool.prototype.add = function(x, y, dx, dy) {
+                particles[firstFree].initialize(x, y, dx, dy);
+                firstFree++;
+                if (firstFree   == particles.length) firstFree   = 0;
+                if (firstActive == firstFree)        firstActive++;
+                if (firstActive == particles.length) firstActive = 0;
+            };
+            ParticlePool.prototype.update = function(deltaTime) {
+                var i;
+                if (firstActive < firstFree) {
+                    for (i = firstActive; i < firstFree; i++)
+                        particles[i].update(deltaTime);
+                }
+                if (firstFree < firstActive) {
+                    for (i = firstActive; i < particles.length; i++)
+                        particles[i].update(deltaTime);
+                    for (i = 0; i < firstFree; i++)
+                        particles[i].update(deltaTime);
+                }
+                while (particles[firstActive].age >= duration && firstActive != firstFree) {
+                    firstActive++;
+                    if (firstActive == particles.length) firstActive = 0;
+                }
+            };
+            ParticlePool.prototype.draw = function(context, image) {
+                var i;
+                if (firstActive < firstFree) {
+                    for (i = firstActive; i < firstFree; i++)
+                        particles[i].draw(context, image);
+                }
+                if (firstFree < firstActive) {
+                    for (i = firstActive; i < particles.length; i++)
+                        particles[i].draw(context, image);
+                    for (i = 0; i < firstFree; i++)
+                        particles[i].draw(context, image);
+                }
+            };
+            return ParticlePool;
+        })();
 
-        animate();
+        /*
+         * Kết nối mọi thứ lại với nhau
+         */
+        (function(canvas) {
+            var context = canvas.getContext('2d'),
+                particles = new ParticlePool(settings.particles.length),
+                particleRate = settings.particles.length / settings.particles.duration,
+                time;
+
+            // Công thức toán học vẽ hình trái tim
+            function pointOnHeart(t) {
+                return new Point(
+                    160 * Math.pow(Math.sin(t), 3),
+                    130 * Math.cos(t) - 50 * Math.cos(2 * t) - 20 * Math.cos(3 * t) - 10 * Math.cos(4 * t)
+                );
+            }
+
+            // Tạo texture hạt hình trái tim nhỏ bằng canvas phụ
+            var image = (function() {
+                var canvas  = document.createElement('canvas'),
+                    context = canvas.getContext('2d');
+                canvas.width  = settings.particles.size;
+                canvas.height = settings.particles.size;
+                function to(t) {
+                    var point = pointOnHeart(t);
+                    point.x = settings.particles.size / 2 + point.x * settings.particles.size / 350;
+                    point.y = settings.particles.size / 2 - point.y * settings.particles.size / 350;
+                    return point;
+                }
+                context.beginPath();
+                var t = -Math.PI;
+                var point = to(t);
+                context.moveTo(point.x, point.y);
+                while (t < Math.PI) {
+                    t += 0.01;
+                    point = to(t);
+                    context.lineTo(point.x, point.y);
+                }
+                context.closePath();
+                context.fillStyle = '#ea80b0'; // Màu của trái tim
+                context.fill();
+                var image = new Image();
+                image.src = canvas.toDataURL();
+                return image;
+            })();
+
+            // Thay đổi kích thước canvas phù hợp màn hình
+            function onResize() {
+                canvas.width  = canvas.clientWidth;
+                canvas.height = canvas.clientHeight;
+            }
+            window.onresize = onResize;
+
+            // Vòng lặp chính tạo hiệu ứng hoạt họa
+            function render() {
+                requestAnimationFrame(render);
+
+                var newTime = new Date().getTime() / 1000,
+                    deltaTime = newTime - (time || newTime);
+                time = newTime;
+
+                context.clearRect(0, 0, canvas.width, canvas.height);
+
+                // Tạo các hạt mới
+                var amount = particleRate * deltaTime;
+                for (var i = 0; i < amount; i++) {
+                    var angle = Math.random() * Math.PI * 2;
+                    var transform = pointOnHeart(angle);
+                    var pulse = 1 - Math.sin(newTime * Math.PI * 2) * 0.1; // Nhịp đập trái tim lớn
+                    var x = canvas.width / 2 + transform.x * pulse;
+                    var y = canvas.height / 2 - transform.y * pulse;
+                    var dx = transform.x * settings.particles.velocity / 200;
+                    var dy = transform.y * settings.particles.velocity / 200;
+                    particles.add(x, y, -dx, dy);
+                }
+
+                // Cập nhật và vẽ các hạt
+                particles.update(deltaTime);
+                particles.draw(context, image);
+            }
+
+            setTimeout(function() {
+                onResize();
+                render();
+            }, 10);
+        })(document.getElementById('pinkboard'));
     </script>
 </body>
 </html>
